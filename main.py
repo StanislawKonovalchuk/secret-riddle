@@ -1,5 +1,5 @@
 import os
-import sqlite3
+import psycopg2
 from datetime import datetime, timedelta
 from flask import Flask, render_template_string, request, redirect, url_for, session
 
@@ -7,20 +7,25 @@ app = Flask(__name__)
 app.secret_key = 'super_secret_key_for_riddle'
 app.permanent_session_lifetime = timedelta(days=30)
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_NAME = os.path.join(BASE_DIR, 'riddle.db')
+DATABASE_URL = os.environ.get('DATABASE_URL')
+
+def get_db_connection():
+    return psycopg2.connect(DATABASE_URL)
 
 def init_db():
-    with sqlite3.connect(DB_NAME) as conn:
-        conn.execute('''
-            CREATE TABLE IF NOT EXISTS winners (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                solved_at TEXT NOT NULL
-            )
-        ''')
+    if not DATABASE_URL:
+        return
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute('''
+                CREATE TABLE IF NOT EXISTS winners (
+                    id SERIAL PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    solved_at TEXT NOT NULL
+                )
+            ''')
+        conn.commit()
 
-# Инициализируем базу сразу при импорте приложения
 init_db()
 
 LOGIN_HTML = """
@@ -269,8 +274,10 @@ def index():
             error = 'Please enter your name first.'
         elif login.lower() == 'caesar' and password == 'penguin':
             now = datetime.now().strftime('%Y-%m-%d %H:%M')
-            with sqlite3.connect(DB_NAME) as conn:
-                conn.execute('INSERT INTO winners (name, solved_at) VALUES (?, ?)', (name, now))
+            with get_db_connection() as conn:
+                with conn.cursor() as cur:
+                    cur.execute('INSERT INTO winners (name, solved_at) VALUES (%s, %s)', (name, now))
+                conn.commit()
             
             session.permanent = True
             session['solved'] = True
@@ -286,8 +293,10 @@ def success():
     if not session.get('solved'):
         return redirect(url_for('index'))
         
-    with sqlite3.connect(DB_NAME) as conn:
-        winners = conn.execute('SELECT name, solved_at FROM winners ORDER BY id ASC').fetchall()
+    with get_db_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute('SELECT name, solved_at FROM winners ORDER BY id ASC')
+            winners = cur.fetchall()
         
     return render_template_string(SUCCESS_HTML, winners=winners, user_name=session.get('user_name', 'Agent'))
 
