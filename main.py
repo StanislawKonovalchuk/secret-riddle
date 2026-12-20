@@ -12,7 +12,7 @@ DATABASE_URL = os.environ.get('DATABASE_URL')
 
 # === НАСТРОЙКИ ВТОРОГО ЭТАПА ===
 VIDEO_URL = "https://youtu.be/WRpauZrgOf4"
-LEVEL2_ANSWER = "secret_word_from_video"  # Впишите сюда кодовое слово из вашего видео
+LEVEL2_ANSWER = "Copp"  # Впишите сюда кодовое слово из вашего видео
 
 def get_db_connection():
     return psycopg2.connect(DATABASE_URL)
