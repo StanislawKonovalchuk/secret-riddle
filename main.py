@@ -290,18 +290,18 @@ LOGIN_HTML = f"""
 </html>
 """
 
-SUCCESS_HTML = f"""
+SUCCESS_HTML = """
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Level 1 Cleared</title>
-    <style>{BASE_STYLE}</style>
+    <style>{{ base_style|safe }}</style>
 </head>
 <body>
     <div class="card">
-        <h1>Congratulations, {{{{ user_name }}}}! 🎉</h1>
+        <h1>Congratulations, {{ user_name }}! 🎉</h1>
         <p>Level 1 breached. Reassemble the corrupted Base64 stream to unlock the next clue:</p>
         
         <div class="puzzle-panel" id="puzzle-panel">
@@ -316,62 +316,61 @@ SUCCESS_HTML = f"""
 
         <a href="/level2" class="btn">Enter Secret Word from Video &rarr;</a>
 
-        <div class="counter">Level 1 Solvers: {{{{ winners|length }}}}</div>
+        <div class="counter">Level 1 Solvers: {{ winners|length }}</div>
         
         <div class="winners-list">
             <div class="winners-title">Level 1 Hall of Fame</div>
-            {{% for w in winners %}}
+            {% for w in winners %}
                 <div class="winner-item">
-                    <span><strong>#{{{{ loop.index }}}}</strong> {{{{ w[0] }}}}</span>
-                    <span class="winner-time">{{{{ w[1] }}}}</span>
+                    <span><strong>#{{ loop.index }}</strong> {{ w[0] }}</span>
+                    <span class="winner-time">{{ w[1] }}</span>
                 </div>
-            {{% endfor %}}
+            {% endfor %}
         </div>
 
         <a href="/success" class="btn btn-secondary">Refresh List</a>
     </div>
 
     <script>
-        const targetB64 = "{{{{ encoded_url }}}}";
+        const targetB64 = "{{ encoded_url }}";
         const partLen = Math.ceil(targetB64.length / 4);
         const correctParts = [
             targetB64.slice(0, partLen),
             targetB64.slice(partLen, partLen * 2),
-            targetB64.slice(partLen * 2, partLen * 3),targetB64.slice(partLen * 3)
-     targetB64.slice(partLen * 3)
+            targetB64.slice(partLen * 2, partLen * 3),
+            targetB64.slice(partLen * 3)
         ];
 
-        // Перемешиваем части гарантированно неправильно при старте
         let currentParts = [correctParts[2], correctParts[0], correctParts[3], correctParts[1]];
         let selectedIndex = null;
         let isSolved = false;
 
-        function safeDecode(b64) {{
-            try {{
+        function safeDecode(b64) {
+            try {
                 return atob(b64);
-            }} catch (e) {{
+            } catch (e) {
                 return "[CORRUPTED DATA STREAM]";
-            }}
-        }}
+            }
+        }
 
-        function renderPuzzle() {{
+        function renderPuzzle() {
             const grid = document.getElementById('chunks-grid');
             grid.innerHTML = '';
 
-            currentParts.forEach((part, idx) => {{
+            currentParts.forEach((part, idx) => {
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.className = 'chunk-btn' + (selectedIndex === idx ? ' selected' : '');
                 btn.innerText = part;
                 btn.onclick = () => handleChunkClick(idx);
                 grid.appendChild(btn);
-            }});
+            });
 
             const combined = currentParts.join('');
             const decoded = safeDecode(combined);
             document.getElementById('decoded-output').innerText = decoded;
 
-            if (combined === targetB64) {{
+            if (combined === targetB64) {
                 isSolved = true;
                 document.getElementById('puzzle-panel').classList.add('solved');
                 const status = document.getElementById('puzzle-status');
@@ -380,21 +379,21 @@ SUCCESS_HTML = f"""
                 const linkBtn = document.getElementById('video-btn');
                 linkBtn.href = decoded;
                 linkBtn.style.display = 'inline-block';
-            }}
-        }}
+            }
+        }
 
-        function handleChunkClick(idx) {{
+        function handleChunkClick(idx) {
             if (isSolved) return;
-            if (selectedIndex === null) {{
+            if (selectedIndex === null) {
                 selectedIndex = idx;
-            }} else {{
+            } else {
                 const temp = currentParts[selectedIndex];
                 currentParts[selectedIndex] = currentParts[idx];
                 currentParts[idx] = temp;
                 selectedIndex = null;
-            }}
+            }
             renderPuzzle();
-        }}
+        }
 
         renderPuzzle();
     </script>
@@ -508,6 +507,7 @@ def success():
         
     return render_template_string(
         SUCCESS_HTML,
+        base_style=BASE_STYLE,
         winners=winners,
         user_name=session.get('user_name', 'Agent'),
         encoded_url=encoded_url
